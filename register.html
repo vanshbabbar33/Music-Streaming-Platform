@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - Music Streaming</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="login-page">
+    <div class="bg-overlay"></div>
+    <div class="sparkles"></div>
+
+    <div class="login-wrapper">
+        <section class="hero-card">
+            <div class="hero-icon">🎵</div>
+            <div class="hero-text">
+                <h1>Music Streaming Platform</h1>
+                <p>Register</p>
+            </div>
+        </section>
+
+        <section class="login-card">
+            <div class="login-section">
+                <h2>User Registration</h2>
+                <form id="registerForm" class="form-grid" novalidate>
+                    <div class="input-group">
+                        <span class="input-icon">👤</span>
+                        <input id="username" type="text" placeholder="Username" required>
+                    </div>
+                    <div class="input-group">
+                        <span class="input-icon">📅</span>
+                        <input id="age" type="number" placeholder="Age" min="13" max="100" required>
+                    </div>
+                    <div class="input-group">
+                        <span class="input-icon">📧</span>
+                        <input id="email" type="email" placeholder="Email address" required>
+                    </div>
+                    <div class="input-group">
+                        <span class="input-icon">🔒</span>
+                        <input id="password" type="password" placeholder="Password" minlength="6" required>
+                    </div>
+                    <div class="input-group">
+                        <span class="input-icon">🌍</span>
+                        <input id="country" type="text" placeholder="Country" required>
+                    </div>
+                    <button type="submit" class="primary-btn">Register</button>
+                </form>
+            </div>
+
+            <div id="message" class="message-area"></div>
+
+            <div class="alt-actions">
+                <a href="login.html" class="ghost-btn">Already have account? Login</a>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        function showMessage(type, text) {
+            const msg = document.getElementById('message');
+            msg.className = 'message-area ' + type;
+            msg.textContent = text;
+        }
+
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = {
+                username: document.getElementById('username').value.trim(),
+                age: parseInt(document.getElementById('age').value),
+                email: document.getElementById('email').value.trim(),
+                password: document.getElementById('password').value.trim(),
+                country: document.getElementById('country').value.trim()
+            };
+            
+            if (!formData.username || !formData.age || !formData.email || !formData.password || !formData.country) {
+                showMessage('error', 'All fields are required.');
+                return;
+            }
+
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+                showMessage('error', 'Please enter a valid email address.');
+                return;
+            }
+
+            showMessage('info', 'Creating your account...');
+            
+            try {
+                const response = await fetch('/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    showMessage('success', data.message || 'Registration successful! Redirecting to login...');
+                    setTimeout(() => window.location.href = 'login.html', 1500);
+                } else {
+                    showMessage('error', data.error || 'Registration failed.');
+                }
+            } catch (err) {
+                console.error('Registration error:', err);
+                showMessage('error', 'Unable to connect. Please try later.');
+            }
+        });
+    </script>
+    </div>
+</body>
+</html>

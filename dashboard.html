@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard - Music Streaming</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="dashboard-page">
+    <div class="main-container">
+        <div class="bg-overlay"></div>
+        <div class="dashboard-wrapper">
+            <div class="hero-card">
+                <div class="hero-icon">🎵</div>
+                <div class="hero-text">
+                    <h1 class="header-title">Music Streaming Platform</h1>
+                    <p>Welcome to your dashboard</p>
+                </div>
+            </div>
+
+            <div class="container">
+            <header style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+                <h2>Music Streaming Dashboard</h2>
+                <nav>
+                    <button onclick="logout()" class="btn primary">Logout</button>
+                </nav>
+            </header>
+
+            <div id="message" class="message"></div>
+
+        <h2>Search & Filter Songs</h2>
+        <div class="search-container">
+            <input type="text" id="search" class="search-box" placeholder="Search songs by title..." />
+            <select id="artistFilter" class="filter-select">
+                <option value="">All Artists</option>
+            </select>
+            <select id="albumFilter" class="filter-select">
+                <option value="">All Albums</option>
+            </select>
+            <select id="genreFilter" class="filter-select">
+                <option value="">All Genres</option>
+            </select>
+            <select id="sortFilter" class="filter-select">
+                <option value="newest">Newest First</option>
+                <option value="oldest">Oldest First</option>
+                <option value="title_asc">Title A-Z</option>
+                <option value="title_desc">Title Z-A</option>
+                <option value="artist_asc">Artist A-Z</option>
+                <option value="artist_desc">Artist Z-A</option>
+            </select>
+            <button onclick="performSearch()" class="search-btn">🔍 Search</button>
+            <button onclick="clearFilters()" class="search-btn secondary">Clear</button>
+        </div>
+
+        <div class="playlist-actions card">
+            <input type="text" id="newPlaylistName" placeholder="Enter playlist name" class="playlist-input" />
+            <button class="btn" onclick="createPlaylist()">🎶 Create Playlist</button>
+        </div>
+
+        <div class="playlist-list card" id="playlistsContainer">
+            <h3>My Playlists</h3>
+            <div id="playlists">No playlists yet.</div>
+        </div>
+
+        <div class="card" id="playlistSongsCard">
+            <h3>Playlist Songs</h3>
+            <div id="playlistSongsContainer" class="playlist-songs-container">
+                <p>Select a playlist to view songs.</p>
+            </div>
+        </div>
+
+        <!-- Music Player -->
+        <div class="card" id="musicPlayerCard">
+            <h3>Now Playing</h3>
+            <div id="nowPlaying" class="now-playing">
+                <div class="current-song">
+                    <div id="currentSongInfo">No song selected</div>
+                </div>
+                <div class="player-controls">
+                    <button id="prevBtn" class="player-btn" onclick="playPrevious()" disabled>⏮️</button>
+                    <button id="playPauseBtn" class="player-btn" onclick="togglePlayPause()">▶️</button>
+                    <button id="nextBtn" class="player-btn" onclick="playNext()" disabled>⏭️</button>
+                </div>
+                <div class="progress-container">
+                    <div id="progressBar" class="progress-bar">
+                        <div id="progressFill" class="progress-fill"></div>
+                    </div>
+                    <div class="time-display">
+                        <span id="currentTime">0:00</span> / <span id="duration">0:00</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="queue-section">
+                <h4>Queue</h4>
+                <div id="queueList" class="queue-list">
+                    <p>No songs in queue</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Artist View -->
+        <div class="card" id="artistViewCard" style="display: none;">
+            <h3 id="artistViewTitle">Artist</h3>
+            <div id="artistViewContent">
+                <div id="artistAlbums" class="artist-albums"></div>
+                <div id="artistSongs" class="artist-songs"></div>
+            </div>
+            <button class="btn secondary" onclick="hideArtistView()">Back to Library</button>
+        </div>
+        <table id="songsTable">
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Artist</th>
+                    <th>Album</th>
+                    <th>Genre</th>
+                    <th>Duration</th>
+                    <th>Release</th>
+                    <th>Playlist</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+
+        <audio id="audioPlayer" controls style="display: none;"></audio>
+
+        <!-- Song Info Modal -->
+        <div id="songInfoModal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>🎵 Song Information</h3>
+                    <span class="close-btn" onclick="closeSongInfoModal()">&times;</span>
+                </div>
+                <div id="songInfoContent" class="modal-body">
+                    <!-- Song info will be populated here -->
+                </div>
+            </div>
+        </div>
+        </div>
+        </div>
+    </div>
+
+    <script>
+        const userId = sessionStorage.getItem('userId');
+        if (!userId) window.location.href = 'login.html';
+
+        let allSongs = JSON.parse(localStorage.getItem('songs') || '[]');
+        let allPlaylists = JSON.parse(localStorage.getItem('playlists') || '[]');
+        let allArtists = JSON.parse(localStorage.getItem('artists') || '[]');
+        let allAlbums = JSON.parse(localStorage.getItem('albums') || '[]');
+        let allGenres = JSON.parse(localStorage.getItem('genres') || '[]');
+        let currentPlaylistId = null;
+        let currentQueue = { currentSong: null, queue: [], currentIndex: -1, isPlaying: false };
+        let audioPlayer = document.getElementById('audioPlayer');
+
+        async function loadSongs() {
+            try {
+                const response = await fetch('/songs');
+                if (!response.ok) throw new Error('Failed to fetch songs');
+                allSongs = await response.json();
+                localStorage.setItem('songs', JSON.stringify(allSongs));
+            } catch (err) {
+                showMessage('Could not load songs from server, using existing data', 'error');
+                allSongs = JSON.parse(localStorage.getItem('songs') || '[]');
+            }
+            displaySongs(allSongs);
+        }
+
+        async function loadArtists() {
+            try {
+                const response = await fetch('/artists');
+                if (!response.ok) throw new Error('Failed to fetch artists');
+                allArtists = await response.json();
+                localStorage.setItem('artists', JSON.stringify(allArtists));
+                populateArtistFilter();
+            } catch (err) {
+                console.warn('Could not load artists', err);
+            }
+        }
+
+        async function loadAlbums() {
+            try {
+                const response = await fetch('/albums');
+                if (!response.ok) throw new Error('Failed to fetch albums');
+                allAlbums = await response.json();
+                localStorage.setItem('albums', JSON.stringify(allAlbums));
+                populateAlbumFilter();
+            } catch (err) {
+                console.warn('Could not load albums', err);
+            }
+        }
+
+        async function loadGenres() {
+            try {
+                const response = await fetch('/genres');
+                if (!response.ok) throw new Error('Failed to fetch genres');
+                allGenres = await response.json();
+                localStorage.setItem('genres', JSON.stringify(allGenres));
+                populateGenreFilter();
+            } catch (err) {
+                console.warn('Could not load genres', err);
+            }
+        }
+
+        function populateArtistFilter() {
+            const select = document.getElementById('artistFilter');
+            select.innerHTML = '<option value="">All Artists</option>';
+            allArtists.forEach(artist => {
+                const option = document.createElement('option');
+                option.value = artist.Name;
+                option.textContent = artist.Name;
+                select.appendChild(option);
+            });
+        }
+
+        function populateAlbumFilter() {
+            const select = document.getElementById('albumFilter');
+            select.innerHTML = '<option value="">All Albums</option>';
+            allAlbums.forEach(album => {
+                const option = document.createElement('option');
+                option.value = album.Title;
+                option.textContent = `${album.Title} - ${album.artist_name}`;
+                select.appendChild(option);
+            });
+        }
+
+        function populateGenreFilter() {
+            const select = document.getElementById('genreFilter');
+            select.innerHTML = '<option value="">All Genres</option>';
+            allGenres.forEach(genre => {
+                const option = document.createElement('option');
+                option.value = genre.Genre_Name;
+                option.textContent = genre.Genre_Name;
+                select.appendChild(option);
+            });
+        }
+
+        async function fetchPlaylistsFromServer() {
+            try {
+                const response = await fetch(`/playlists/${userId}`);
+                if (!response.ok) {
+                    console.warn('Could not fetch playlists from server');
+                    return;
+                }
+
+                const dbPlaylists = await response.json();
+                if (!Array.isArray(dbPlaylists) || !dbPlaylists.length) return;
+
+                const parsedPlaylists = dbPlaylists.map(p => {
+                    const songs = [];
+                    if (p.songs) {
+                        p.songs.split('||').forEach(item => {
+                            const parts = item.split(':');
+                            const id = Number(parts[0]);
+                            if (id && !songs.includes(id)) songs.push(id);
+                        });
+                    }
+                    return {
+                        id: Number(p.playlist_id),
+                        name: p.playlist_name,
+                        songs
+                    };
+                });
+
+                // Use server playlists as source-of-truth and persist locally
+                allPlaylists = parsedPlaylists;
+                savePlaylists();
+                displayPlaylists();
+                updatePlaylistDropdowns();
+                displaySongs(allSongs);
+
+            } catch (err) {
+                console.warn('Playlist fetch failed', err);
+            }
+        }
+
+        function loadPlaylists() {
+            allPlaylists = JSON.parse(localStorage.getItem('playlists') || '[]');
+            displayPlaylists();
+            updatePlaylistDropdowns();
+            displaySongs(allSongs);
+            fetchPlaylistsFromServer();
+        }
+
+        function savePlaylists() {
+            localStorage.setItem('playlists', JSON.stringify(allPlaylists));
+        }
+
+        function displayPlaylists() {
+            const container = document.getElementById('playlists');
+            container.innerHTML = '';
+
+            if (!Array.isArray(allPlaylists) || allPlaylists.length === 0) {
+                container.innerHTML = '<p>No playlists yet. Use the input above to create one.</p>';
+                return;
+            }
+
+            allPlaylists.forEach(pl => {
+                const div = document.createElement('div');
+                div.className = 'playlist-item';
+                div.innerHTML = `
+                    <strong>${pl.name}</strong> (${pl.songs.length} songs)
+                    <div>
+                        <button class="btn primary" onclick="renderPlaylistSongs(${pl.id})">View Songs</button>
+                        <button class="btn danger" onclick="deletePlaylist(${pl.id})">🗑</button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function updatePlaylistDropdowns() {
+            // Update all playlist dropdowns in the song table
+            const playlistSelects = document.querySelectorAll('.playlist-select');
+            playlistSelects.forEach(select => {
+                const currentSongId = select.getAttribute('data-song-id');
+                const currentValue = select.value;
+                
+                // Rebuild options
+                select.innerHTML = '<option value="">Select Playlist</option>' +
+                    allPlaylists.map(pl => `<option value="${pl.id}">${pl.name}</option>`).join('');
+                
+                // Restore selection if it still exists
+                if (currentValue && allPlaylists.some(pl => pl.id == currentValue)) {
+                    select.value = currentValue;
+                }
+                
+                // Re-attach data attribute
+                select.setAttribute('data-song-id', currentSongId);
+            });
+        }
+
+        async function deletePlaylist(playlistId) {
+            const pid = Number(playlistId);
+            console.log('Deleting ID:', pid);
+
+            try {
+                const response = await fetch(`http://localhost:3001/api/playlists/${pid}`, {
+                    method: 'DELETE'
+                });
+
+                if (!response.ok) {
+                    const text = await response.text();
+                    console.error('Server error:', text);
+                    throw new Error('Delete failed');
+                }
+
+                const data = await response.json();
+                if (data.success) {
+                    // Update local state only after successful server deletion
+                    allPlaylists = allPlaylists.filter(pl => pl.id != pid);
+                    savePlaylists();
+                    
+                    // Update all UI components
+                    displayPlaylists();
+                    updatePlaylistDropdowns();
+                    
+                    // Clear current playlist view if it was deleted
+                    if (currentPlaylistId == pid) {
+                        document.getElementById('playlistSongsContainer').innerHTML = '<p>Select a playlist to view songs.</p>';
+                        currentPlaylistId = null;
+                    }
+                    
+                    showMessage('Playlist deleted successfully', 'success');
+                } else {
+                    showMessage('Could not delete playlist on server', 'error');
+                    console.warn('Delete playlist server error:', data);
+                }
+            } catch (err) {
+                showMessage('Could not delete playlist from server', 'error');
+                console.error('Delete playlist fetch error:', err);
+            }
+        }
+
+        function createPlaylist() {
+            const playlistNameInput = document.getElementById('newPlaylistName');
+            const playlistName = playlistNameInput.value.trim();
+
+            if (!playlistName) {
+                showMessage('Enter playlist name', 'error');
+                return;
+            }
+
+            if (allPlaylists.some(pl => pl.name.toLowerCase() === playlistName.toLowerCase())) {
+                showMessage('Playlist already exists', 'error');
+                return;
+            }
+
+            const tempId = Date.now();
+            const newPlaylist = {
+                id: tempId,
+                name: playlistName,
+                songs: []
+            };
+            allPlaylists.push(newPlaylist);
+            savePlaylists();
+            playlistNameInput.value = '';
+            displayPlaylists();
+            updatePlaylistDropdowns();
+            renderPlaylistSongs(newPlaylist.id);
+            displaySongs(allSongs);
+            showMessage('Playlist created', 'success');
+
+            fetch('/playlists', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_id: userId, playlist_name: playlistName })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success && data.playlistId) {
+                    const pl = allPlaylists.find(x => x.id === tempId);
+                    if (pl) {
+                        pl.id = Number(data.playlistId);
+                        savePlaylists();
+                        displayPlaylists();
+                        updatePlaylistDropdowns();
+                    }
+                } else {
+                    console.warn('Playlist API create failed', data);
+                }
+            })
+            .catch(err => { console.warn('Playlist creation server error', err); });
+        }
+
+        function performSearch() {
+            const query = document.getElementById('search').value.trim();
+            const artist = document.getElementById('artistFilter').value;
+            const album = document.getElementById('albumFilter').value;
+            const genre = document.getElementById('genreFilter').value;
+            const sort = document.getElementById('sortFilter').value;
+
+            const params = new URLSearchParams();
+            if (query) params.append('q', query);
+            if (artist) params.append('artist', artist);
+            if (album) params.append('album', album);
+            if (genre) params.append('genre', genre);
+            if (sort) params.append('sort', sort);
+
+            fetch(`/songs/search?${params}`)
+                .then(res => {
+                    if (!res.ok) throw new Error('Search failed');
+                    return res.json();
+                })
+                .then(songs => {
+                    displaySongs(songs);
+                    if (songs.length === 0) {
+                        showMessage('No songs found matching your criteria', 'error');
+                    } else {
+                        showMessage(`Found ${songs.length} song${songs.length !== 1 ? 's' : ''}`);
+                    }
+                })
+                .catch(err => {
+                    console.error('Search failed:', err);
+                    showMessage('Search failed', 'error');
+                });
+        }
+
+        function clearFilters() {
+            document.getElementById('search').value = '';
+            document.getElementById('artistFilter').value = '';
+            document.getElementById('albumFilter').value = '';
+            document.getElementById('genreFilter').value = '';
+            document.getElementById('sortFilter').value = 'newest';
+            displaySongs(allSongs);
+            showMessage('Filters cleared');
+        }
+
+        function displaySongs(songs) {
+            const uniqueSongs = songs.filter((song, index, self) => index === self.findIndex(s => s.Song_id === song.Song_id));
+            const tbody = document.querySelector('#songsTable tbody');
+            tbody.innerHTML = '';
+            if (uniqueSongs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#ccc;">No songs</td></tr>';
+                return;
+            }
+
+            uniqueSongs.forEach(song => {
+                const row = tbody.insertRow();
+                const selectId = `playlist-select-${song.Song_id}`;
+                row.innerHTML = `
+                    <td>${song.Title}</td>
+                    <td><button class="link-btn" onclick="viewArtist(${song.Artist_id}, '${song.artist_name}')">${song.artist_name || 'Unknown'}</button></td>
+                    <td>${song.album_title || 'Single'}</td>
+                    <td>${song.genre_name || song.Genre}</td>
+                    <td>${song.Duration}</td>
+                    <td>${song.Release_date ? new Date(song.Release_date).toLocaleDateString() : '-'}</td>
+                    <td>
+                        <select data-song-id="${song.Song_id}" class="playlist-select">
+                            <option value="">Select Playlist</option>
+                            ${allPlaylists.map(pl => `<option value="${pl.id}">${pl.name}</option>`).join('')}
+                        </select>
+                    </td>
+                    <td>
+                        <button class="btn play-btn" onclick="playSong(${song.Song_id}, '${song.Title.replace(/'/g, "\\'")}', '${song.artist_name || 'Unknown'}', '${song.album_title || 'Single'}')">▶ Play</button>
+                        <button class="btn add-btn" onclick="addSongToPlaylistFromButton(${song.Song_id})">➕ Add</button>
+                        <button class="btn info-btn" onclick="viewSongInfo(${song.Song_id})">ℹ️ Info</button>
+                    </td>
+                `;
+            });
+        }
+
+        function playSong(songId, title, artist, album) {
+            const song = allSongs.find(s => s.Song_id == songId);
+            if (!song) {
+                showMessage('Song not found', 'error');
+                return;
+            }
+
+            // If no queue, create one with just this song
+            if (currentQueue.queue.length === 0) {
+                currentQueue.queue = [song];
+                currentQueue.currentIndex = 0;
+            } else {
+                // Check if song is already in queue
+                const existingIndex = currentQueue.queue.findIndex(s => s.Song_id == songId);
+                if (existingIndex >= 0) {
+                    currentQueue.currentIndex = existingIndex;
+                } else {
+                    currentQueue.queue.push(song);
+                    currentQueue.currentIndex = currentQueue.queue.length - 1;
+                }
+            }
+
+            currentQueue.currentSong = song;
+            currentQueue.isPlaying = true;
+
+            updatePlayerDisplay();
+            updateQueueDisplay();
+            saveQueueToServer();
+
+            // Try to play audio
+            if (song.Audio_file) {
+                audioPlayer.src = song.Audio_file;
+                audioPlayer.play().catch(err => {
+                    console.warn('Audio playback failed:', err);
+                    showMessage('Audio file not available - add .mp3 files to play music', 'warning');
+                });
+            } else {
+                showMessage('Audio file not available - add .mp3 files to play music', 'warning');
+            }
+
+            showMessage(`Playing: ${title} by ${artist}`);
+        }
+
+        function updatePlayerDisplay() {
+            const song = currentQueue.currentSong;
+            const currentSongInfo = document.getElementById('currentSongInfo');
+            
+            if (song) {
+                currentSongInfo.innerHTML = `
+                    <div class="song-title">${song.Title}</div>
+                    <div class="song-artist">${song.artist_name || 'Unknown Artist'}</div>
+                    <div class="song-album">${song.album_title || 'Single'}</div>
+                `;
+            } else {
+                currentSongInfo.innerHTML = 'No song selected';
+            }
+
+            const playPauseBtn = document.getElementById('playPauseBtn');
+            playPauseBtn.textContent = currentQueue.isPlaying ? '⏸️' : '▶️';
+
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+            prevBtn.disabled = currentQueue.queue.length <= 1;
+            nextBtn.disabled = currentQueue.queue.length <= 1;
+        }
+
+        function updateQueueDisplay() {
+            const queueList = document.getElementById('queueList');
+            queueList.innerHTML = '';
+
+            if (currentQueue.queue.length === 0) {
+                queueList.innerHTML = '<p>No songs in queue</p>';
+                return;
+            }
+
+            currentQueue.queue.forEach((song, index) => {
+                const item = document.createElement('div');
+                item.className = `queue-item ${index === currentQueue.currentIndex ? 'current' : ''}`;
+                item.innerHTML = `
+                    <span class="queue-number">${index + 1}</span>
+                    <div class="queue-song-info">
+                        <div class="queue-title">${song.Title}</div>
+                        <div class="queue-artist">${song.artist_name || 'Unknown'}</div>
+                    </div>
+                    <button class="queue-remove" onclick="removeFromQueue(${index})">❌</button>
+                `;
+                item.onclick = () => playQueueSong(index);
+                queueList.appendChild(item);
+            });
+        }
+
+        function playQueueSong(index) {
+            if (index >= 0 && index < currentQueue.queue.length) {
+                currentQueue.currentIndex = index;
+                currentQueue.currentSong = currentQueue.queue[index];
+                currentQueue.isPlaying = true;
+                updatePlayerDisplay();
+                updateQueueDisplay();
+                saveQueueToServer();
+
+                const song = currentQueue.currentSong;
+                if (song.Audio_file) {
+                    audioPlayer.src = song.Audio_file;
+                    audioPlayer.play().catch(err => {
+                        console.warn('Audio playback failed:', err);
+                    });
+                }
+            }
+        }
+
+        function removeFromQueue(index) {
+            if (index >= 0 && index < currentQueue.queue.length) {
+                currentQueue.queue.splice(index, 1);
+                if (currentQueue.currentIndex >= index && currentQueue.currentIndex > 0) {
+                    currentQueue.currentIndex--;
+                }
+                if (currentQueue.queue.length === 0) {
+                    currentQueue.currentSong = null;
+                    currentQueue.currentIndex = -1;
+                    currentQueue.isPlaying = false;
+                } else if (currentQueue.currentIndex >= currentQueue.queue.length) {
+                    currentQueue.currentIndex = currentQueue.queue.length - 1;
+                    currentQueue.currentSong = currentQueue.queue[currentQueue.currentIndex];
+                }
+                updatePlayerDisplay();
+                updateQueueDisplay();
+                saveQueueToServer();
+            }
+        }
+
+        function togglePlayPause() {
+            currentQueue.isPlaying = !currentQueue.isPlaying;
+            if (currentQueue.isPlaying && audioPlayer.src) {
+                audioPlayer.play().catch(err => console.warn('Playback failed:', err));
+            } else {
+                audioPlayer.pause();
+            }
+            updatePlayerDisplay();
+            saveQueueToServer();
+        }
+
+        function playNext() {
+            if (currentQueue.queue.length > 1) {
+                fetch(`/user/${userId}/queue/next`, { method: 'POST' })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            currentQueue.currentIndex = data.index;
+                            currentQueue.currentSong = data.currentSong;
+                            updatePlayerDisplay();
+                            updateQueueDisplay();
+                            
+                            if (currentQueue.currentSong.Audio_file) {
+                                audioPlayer.src = currentQueue.currentSong.Audio_file;
+                                if (currentQueue.isPlaying) {
+                                    audioPlayer.play().catch(err => console.warn('Playback failed:', err));
+                                }
+                            }
+                        }
+                    })
+                    .catch(err => console.error('Next song failed:', err));
+            }
+        }
+
+        function playPrevious() {
+            if (currentQueue.queue.length > 1) {
+                fetch(`/user/${userId}/queue/previous`, { method: 'POST' })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            currentQueue.currentIndex = data.index;
+                            currentQueue.currentSong = data.currentSong;
+                            updatePlayerDisplay();
+                            updateQueueDisplay();
+                            
+                            if (currentQueue.currentSong.Audio_file) {
+                                audioPlayer.src = currentQueue.currentSong.Audio_file;
+                                if (currentQueue.isPlaying) {
+                                    audioPlayer.play().catch(err => console.warn('Playback failed:', err));
+                                }
+                            }
+                        }
+                    })
+                    .catch(err => console.error('Previous song failed:', err));
+            }
+        }
+
+        function saveQueueToServer() {
+            fetch(`/user/${userId}/queue`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(currentQueue)
+            }).catch(err => console.warn('Failed to save queue:', err));
+        }
+
+        function loadQueueFromServer() {
+            fetch(`/user/${userId}/queue`)
+                .then(res => res.json())
+                .then(queue => {
+                    currentQueue = queue;
+                    updatePlayerDisplay();
+                    updateQueueDisplay();
+                })
+                .catch(err => console.warn('Failed to load queue:', err));
+        }
+
+        function viewArtist(artistId, artistName) {
+            document.getElementById('songsTable').style.display = 'none';
+            document.getElementById('artistViewCard').style.display = 'block';
+            document.getElementById('artistViewTitle').textContent = artistName;
+
+            // Load artist albums and songs
+            Promise.all([
+                fetch(`/artists/${artistId}/albums`).then(r => r.json()),
+                fetch(`/artists/${artistId}/songs`).then(r => r.json())
+            ]).then(([albums, songs]) => {
+                displayArtistAlbums(albums);
+                displayArtistSongs(songs);
+            }).catch(err => {
+                console.error('Failed to load artist data:', err);
+                showMessage('Failed to load artist information', 'error');
+            });
+        }
+
+        function displayArtistAlbums(albums) {
+            const container = document.getElementById('artistAlbums');
+            container.innerHTML = '<h4>Albums</h4>';
+            
+            if (albums.length === 0) {
+                container.innerHTML += '<p>No albums found</p>';
+                return;
+            }
+
+            albums.forEach(album => {
+                const albumDiv = document.createElement('div');
+                albumDiv.className = 'album-item';
+                albumDiv.innerHTML = `
+                    <div class="album-info">
+                        <h5>${album.Title}</h5>
+                        <p>${album.Release_date ? new Date(album.Release_date).getFullYear() : 'Unknown year'} • ${album.song_count} songs</p>
+                    </div>
+                    <button class="btn" onclick="viewAlbum(${album.Album_id}, '${album.Title}')">View Songs</button>
+                `;
+                container.appendChild(albumDiv);
+            });
+        }
+
+        function displayArtistSongs(songs) {
+            const container = document.getElementById('artistSongs');
+            container.innerHTML = '<h4>All Songs</h4>';
+            
+            if (songs.length === 0) {
+                container.innerHTML += '<p>No songs found</p>';
+                return;
+            }
+
+            const songList = document.createElement('div');
+            songList.className = 'artist-song-list';
+            
+            songs.forEach(song => {
+                const songDiv = document.createElement('div');
+                songDiv.className = 'artist-song-item';
+                songDiv.innerHTML = `
+                    <div class="song-info">
+                        <span class="song-title">${song.Title}</span>
+                        <span class="song-album">${song.album_title || 'Single'}</span>
+                        <span class="song-duration">${song.Duration}</span>
+                    </div>
+                    <button class="btn small" onclick="playSong(${song.Song_id}, '${song.Title.replace(/'/g, "\\'")}', '${song.artist_name}', '${song.album_title || 'Single'}')">▶</button>
+                `;
+                songList.appendChild(songDiv);
+            });
+            
+            container.appendChild(songList);
+        }
+
+        function viewAlbum(albumId, albumTitle) {
+            fetch(`/albums/${albumId}/songs`)
+                .then(res => res.json())
+                .then(songs => {
+                    // Show album songs in a modal or replace the artist view
+                    const container = document.getElementById('artistSongs');
+                    container.innerHTML = `<h4>${albumTitle} - Songs</h4>`;
+                    displayArtistSongs(songs);
+                })
+                .catch(err => {
+                    console.error('Failed to load album songs:', err);
+                    showMessage('Failed to load album songs', 'error');
+                });
+        }
+
+        function hideArtistView() {
+            document.getElementById('songsTable').style.display = 'table';
+            document.getElementById('artistViewCard').style.display = 'none';
+        }
+
+        function addSongToPlaylist(songId, playlistId) {
+            const currentUser = sessionStorage.getItem('userId');
+            const currentRole = sessionStorage.getItem('userRole') || 'user';
+            if (!currentUser || currentRole !== 'user') {
+                showMessage('Only logged-in users can add songs to playlists', 'error');
+                return;
+            }
+
+            const playlist = allPlaylists.find(pl => pl.id === Number(playlistId));
+            if (!playlist) {
+                showMessage('Playlist not found', 'error');
+                return;
+            }
+
+            if (playlist.songs.includes(songId)) {
+                showMessage('Song already in playlist', 'error');
+                return;
+            }
+
+            playlist.songs.push(songId);
+            savePlaylists();
+            displayPlaylists();
+            showMessage('Song added to playlist', 'success');
+
+            fetch(`/playlists/${playlistId}/songs`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ song_id: songId })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (!data.success) {
+                    console.warn('Add song to playlist failed', data);
+                }
+            })
+            .catch(err => {
+                console.warn('Playlist add song API error', err);
+            });
+        }
+
+        function addSongToPlaylistFromButton(songId) {
+            const select = document.querySelector(`.playlist-select[data-song-id="${songId}"]`);
+            if (!select || !select.value) {
+                showMessage('Choose a playlist first', 'error');
+                return;
+            }
+            addSongToPlaylist(songId, select.value);
+        }
+
+        function renderPlaylistSongs(playlistId) {
+            const pid = Number(playlistId);
+            const playlist = allPlaylists.find(p => Number(p.id) == pid);
+            const container = document.getElementById('playlistSongsContainer');
+            currentPlaylistId = pid;
+            container.innerHTML = '';
+
+            if (!playlist) {
+                container.innerHTML = '<p>Playlist not found</p>';
+                return;
+            }
+
+            if (!playlist.songs || playlist.songs.length === 0) {
+                container.innerHTML = '<p>No songs in this playlist</p><button class="btn" onclick="loadSongs()">Browse Songs</button>';
+                return;
+            }
+
+            const songList = document.createElement('div');
+            songList.className = 'playlist-song-list';
+
+            playlist.songs.forEach(songId => {
+                const sid = Number(songId);
+                const song = allSongs.find(s => Number(s.Song_id || s.id) == sid);
+                if (song) {
+                    const songDiv = document.createElement('div');
+                    songDiv.className = 'playlist-song-item';
+                    songDiv.innerHTML = `
+                        <div class="song-info">
+                            <span class="song-title">${song.Title || song.title || 'Untitled'}</span>
+                            <span class="song-artist">${song.artist_name || song.Genre || '-'}</span>
+                            <span class="song-duration">${song.Duration || song.duration || '-'}</span>
+                        </div>
+                        <div class="song-actions">
+                            <button class="btn small" onclick="playSong(${song.Song_id}, '${song.Title.replace(/'/g, "\\'")}', '${song.artist_name}', '${song.album_title || 'Single'}')">▶</button>
+                            <button class="btn small danger" onclick="removeFromPlaylist(${playlistId}, ${song.Song_id})">❌</button>
+                        </div>
+                    `;
+                    songList.appendChild(songDiv);
+                }
+            });
+
+            // Add play all button
+            const playAllBtn = document.createElement('button');
+            playAllBtn.className = 'btn';
+            playAllBtn.textContent = '▶ Play All';
+            playAllBtn.onclick = () => playPlaylist(playlistId);
+            container.appendChild(playAllBtn);
+
+            container.appendChild(songList);
+        }
+
+        function removeFromPlaylist(playlistId, songId) {
+            fetch(`/playlists/${playlistId}/songs/${songId}`, { method: 'DELETE' })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        // Update local playlist
+                        const playlist = allPlaylists.find(p => p.id == playlistId);
+                        if (playlist) {
+                            playlist.songs = playlist.songs.filter(id => id != songId);
+                            savePlaylists();
+                            displayPlaylists();
+                            renderPlaylistSongs(playlistId);
+                        }
+                        showMessage('Song removed from playlist', 'success');
+                    } else {
+                        showMessage('Failed to remove song from playlist', 'error');
+                    }
+                })
+                .catch(err => {
+                    console.error('Remove from playlist failed:', err);
+                    showMessage('Failed to remove song from playlist', 'error');
+                });
+        }
+
+        function playPlaylist(playlistId) {
+            const playlist = allPlaylists.find(p => p.id == playlistId);
+            if (!playlist || !playlist.songs || playlist.songs.length === 0) {
+                showMessage('No songs in playlist', 'error');
+                return;
+            }
+
+            // Load playlist songs and set as queue
+            fetch(`/playlists/${playlistId}/songs`)
+                .then(res => res.json())
+                .then(songs => {
+                    currentQueue.queue = songs;
+                    currentQueue.currentIndex = 0;
+                    currentQueue.currentSong = songs[0];
+                    currentQueue.isPlaying = true;
+                    
+                    updatePlayerDisplay();
+                    updateQueueDisplay();
+                    saveQueueToServer();
+                    
+                    if (songs[0].Audio_file) {
+                        audioPlayer.src = songs[0].Audio_file;
+                        audioPlayer.play().catch(err => {
+                            console.warn('Audio playback failed:', err);
+                            showMessage('Audio file not available - add .mp3 files to play music', 'warning');
+                        });
+                    }
+                    
+                    showMessage(`Playing playlist: ${playlist.name}`);
+                })
+                .catch(err => {
+                    console.error('Failed to load playlist songs:', err);
+                    showMessage('Failed to play playlist', 'error');
+                });
+        }
+
+        document.addEventListener('change', function(e) {
+            if (e.target.classList.contains('playlist-select')) {
+                const playlistId = e.target.value;
+                const songId = Number(e.target.getAttribute('data-song-id'));
+                if (!playlistId) return;
+                addSongToPlaylist(songId, playlistId);
+            }
+        });
+
+        function showMessage(text, type = 'success') {
+            const msg = document.getElementById('message');
+            msg.className = `message show ${type}`;
+            msg.textContent = text;
+            setTimeout(() => msg.classList.remove('show'), 2500);
+        }
+
+        function logout() {
+            sessionStorage.removeItem('userId');
+            window.location.href = 'login.html';
+        }
+
+        // Audio player event listeners
+        audioPlayer.addEventListener('loadedmetadata', function() {
+            document.getElementById('duration').textContent = formatTime(audioPlayer.duration);
+        });
+
+        audioPlayer.addEventListener('timeupdate', function() {
+            const progress = (audioPlayer.currentTime / audioPlayer.duration) * 100;
+            document.getElementById('progressFill').style.width = progress + '%';
+            document.getElementById('currentTime').textContent = formatTime(audioPlayer.currentTime);
+        });
+
+        audioPlayer.addEventListener('ended', function() {
+            playNext();
+        });
+
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // Song Info Modal Functions
+        async function viewSongInfo(songId) {
+            try {
+                const response = await fetch(`/songs/${songId}/info`);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const songInfo = await response.json();
+                
+                const modal = document.getElementById('songInfoModal');
+                const content = document.getElementById('songInfoContent');
+                
+                content.innerHTML = `
+                    <div class="song-info-details">
+                        <div class="info-row">
+                            <span class="info-label">🎵 Song Name:</span>
+                            <span class="info-value">${songInfo.Title}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">🧑‍🎤 Artist Name:</span>
+                            <span class="info-value">${songInfo.artist_name || 'Unknown'}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">🆔 Artist ID:</span>
+                            <span class="info-value">${songInfo.Artist_id}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">💿 Album Name:</span>
+                            <span class="info-value">${songInfo.album_title || 'Single'}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">🎼 Genre:</span>
+                            <span class="info-value">${songInfo.genre_name || songInfo.Genre}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">⏱ Duration:</span>
+                            <span class="info-value">${songInfo.Duration}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">📅 Release Date:</span>
+                            <span class="info-value">${songInfo.Release_date ? new Date(songInfo.Release_date).toLocaleDateString() : 'Unknown'}</span>
+                        </div>
+                    </div>
+                `;
+                
+                modal.style.display = 'block';
+                setTimeout(() => modal.classList.add('show'), 10);
+                
+            } catch (err) {
+                console.error('Failed to load song info:', err);
+                showMessage('Failed to load song information', 'error');
+            }
+        }
+
+        function closeSongInfoModal() {
+            const modal = document.getElementById('songInfoModal');
+            modal.classList.remove('show');
+            setTimeout(() => modal.style.display = 'none', 300);
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('songInfoModal');
+            if (event.target == modal) {
+                closeSongInfoModal();
+            }
+        }
+
+        // Initialize all data
+        loadPlaylists();
+        loadSongs();
+        loadArtists();
+        loadAlbums();
+        loadGenres();
+        loadQueueFromServer();
+    </script>
+</body>
+</html>

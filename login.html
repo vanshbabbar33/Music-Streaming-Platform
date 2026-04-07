@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Music Streaming</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="login-page">
+    <div class="bg-overlay"></div>
+    <div class="sparkles"></div>
+
+    <div class="login-wrapper">
+        <section class="hero-card">
+            <div class="hero-icon">🎵</div>
+            <div class="hero-text">
+                <h1>Music Streaming Platform</h1>
+                <p>Login</p>
+            </div>
+        </section>
+
+        <section class="login-card">
+            <div class="login-section">
+                <h2>User Login</h2>
+                <form id="userForm" class="form-grid" novalidate>
+                    <div class="input-group">
+                        <span class="input-icon">📧</span>
+                        <input id="userEmail" type="email" placeholder="Email address" required>
+                    </div>
+                    <div class="input-group">
+                        <span class="input-icon">🔒</span>
+                        <input id="userPassword" type="password" placeholder="Password" minlength="6" required>
+                    </div>
+                    <button type="submit" class="primary-btn">User Login</button>
+                </form>
+            </div>
+
+            <div class="login-section">
+                <h2>Artist Login</h2>
+                <form id="artistForm" class="form-grid" novalidate>
+                    <div class="input-group">
+                        <span class="input-icon">👤</span>
+                        <input id="artistEmail" type="email" placeholder="Artist email / ID" required>
+                    </div>
+                    <div class="input-group">
+                        <span class="input-icon">🔒</span>
+                        <input id="artistPassword" type="password" placeholder="Password" minlength="6" required>
+                    </div>
+                    <button type="submit" class="primary-btn">Artist Login</button>
+                </form>
+            </div>
+
+            <div id="loginMessage" class="message-area"></div>
+
+            <div class="alt-actions">
+                <a href="register.html" class="ghost-btn">Create user account</a>
+                <a href="artist-register.html" class="ghost-btn">Create artist account</a>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        function showMessage(type, text) {
+            const msg = document.getElementById('loginMessage');
+            msg.className = 'message-area ' + type;
+            msg.textContent = text;
+        }
+
+        function isValidEmail(value) {
+            return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+        }
+
+        async function handleLogin(event, formType, endpoint, redirectUrl) {
+            event.preventDefault();
+
+            const email = document.getElementById(formType + 'Email').value.trim();
+            const password = document.getElementById(formType + 'Password').value.trim();
+
+            if (!email || !password) {
+                showMessage('error', 'All fields are required.');
+                return;
+            }
+
+            if (!isValidEmail(email)) {
+                showMessage('error', 'Please enter a valid email address.');
+                return;
+            }
+
+            showMessage('info', 'Validating credentials...');
+
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await response.json();
+                if (response.ok && data.success) {
+                    if (formType === 'user') {
+                        sessionStorage.setItem('userId', data.userId);
+                        sessionStorage.setItem('userRole', 'user');
+                        sessionStorage.removeItem('artistId');
+                        sessionStorage.removeItem('artistName');
+                    } else if (formType === 'artist') {
+                        sessionStorage.setItem('artistId', data.artistId);
+                        sessionStorage.setItem('artistName', data.artistName || 'Artist');
+                        sessionStorage.setItem('userRole', 'artist');
+                        sessionStorage.removeItem('userId');
+                    }
+                    showMessage('success', data.message || 'Login successful! Redirecting...');
+                    setTimeout(() => {
+                        window.location.href = redirectUrl;
+                    }, 800);
+                } else {
+                    showMessage('error', (data.error || data.message || 'Login failed.'));
+                }
+            } catch (error) {
+                console.error('Login error:', error);
+                showMessage('error', 'Unable to connect. Please try later.');
+            }
+        }
+
+        document.getElementById('userForm').addEventListener('submit', (event) => {
+            handleLogin(event, 'user', '/login', 'dashboard.html');
+        });
+
+        document.getElementById('artistForm').addEventListener('submit', (event) => {
+            handleLogin(event, 'artist', '/artist-login', 'artist-dashboard.html');
+        });
+    </script>
+</body>
+</html>

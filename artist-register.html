@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Artist Register - Music Streaming</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="login-page">
+    <div class="bg-overlay"></div>
+    <div class="sparkles"></div>
+
+    <div class="login-wrapper">
+        <section class="hero-card">
+            <div class="hero-icon">🎤</div>
+            <div class="hero-text">
+                <h1>Music Streaming Platform</h1>
+                <p>Artist Registration</p>
+            </div>
+        </section>
+
+        <section class="login-card">
+            <div class="login-section">
+                <h2>Artist Registration</h2>
+                <form id="artistRegisterForm" class="form-grid" novalidate>
+                    <div class="input-group">
+                        <span class="input-icon">🎤</span>
+                        <input id="artistName" type="text" placeholder="Artist Name" required>
+                    </div>
+                    <div class="input-group">
+                        <span class="input-icon">📧</span>
+                        <input id="artistEmail" type="email" placeholder="Email address" required>
+                    </div>
+                    <div class="input-group">
+                        <span class="input-icon">🔒</span>
+                        <input id="artistPassword" type="password" placeholder="Password" minlength="6" required>
+                    </div>
+                    <div class="input-group">
+                        <span class="input-icon">🎵</span>
+                        <input id="artistGenre" type="text" placeholder="Genre" required>
+                    </div>
+                    <button type="submit" class="primary-btn">Register Artist</button>
+                </form>
+            </div>
+
+            <div id="message" class="message-area"></div>
+
+            <div class="alt-actions">
+                <a href="login.html" class="ghost-btn">Back to Login</a>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        function showMessage(type, text) {
+            const msg = document.getElementById('message');
+            msg.className = 'message-area ' + type;
+            msg.textContent = text;
+        }
+
+        document.getElementById('artistRegisterForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = {
+                name: document.getElementById('artistName').value.trim(),
+                email: document.getElementById('artistEmail').value.trim(),
+                password: document.getElementById('artistPassword').value.trim(),
+                genre: document.getElementById('artistGenre').value.trim()
+            };
+            
+            if (!formData.name || !formData.email || !formData.password || !formData.genre) {
+                showMessage('error', 'All fields are required.');
+                return;
+            }
+
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+                showMessage('error', 'Please enter a valid email address.');
+                return;
+            }
+
+            showMessage('info', 'Creating your artist account...');
+            
+            try {
+                const response = await fetch('/artist/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    showMessage('success', data.message || 'Artist registration successful! Redirecting to login...');
+                    setTimeout(() => window.location.href = 'login.html', 1500);
+                } else {
+                    showMessage('error', data.error || 'Registration failed.');
+                }
+            } catch (err) {
+                console.error('Artist registration error:', err);
+                showMessage('error', 'Unable to connect. Please try later.');
+            }
+        });
+    </script>
+</body>
+</html>
